@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\EventController;
+use App\Http\Controllers\Api\SupportRequestController;
 
 Route::post('/login', [AuthController::class, 'login']);
 
@@ -15,5 +16,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/events', [EventController::class, 'store']);
     Route::put('/events/{id}', [EventController::class, 'update']);
     Route::delete('/events/{id}', [EventController::class, 'destroy']);
+
+    Route::get('/support-requests', [SupportRequestController::class, 'index']);
+Route::post('/support-requests', [SupportRequestController::class, 'store']);
+Route::put('/support-requests/{id}', [SupportRequestController::class, 'update']);
 
 });

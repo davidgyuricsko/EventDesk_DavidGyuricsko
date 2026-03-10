@@ -34,15 +34,23 @@ class EventController extends Controller
     }
 
     public function update(Request $request, $id)
-    {
-        $event = Event::where('user_id', $request->user()->id)->findOrFail($id);
+{
+    $event = Event::where('user_id', $request->user()->id)->findOrFail($id);
 
-        $event->update([
-            'description' => $request->description
-        ]);
+    $request->validate([
+        'title' => 'required|string',
+        'occurrence' => 'required|date',
+        'description' => 'nullable|string'
+    ]);
 
-        return response()->json($event);
-    }
+    $event->update([
+        'title' => $request->title,
+        'occurrence' => $request->occurrence,
+        'description' => $request->description
+    ]);
+
+    return response()->json($event);
+}
 
     public function destroy(Request $request, $id)
     {
