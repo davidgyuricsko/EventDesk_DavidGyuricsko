@@ -2,12 +2,18 @@
   <div class="helpdesk-page">
     <div class="top-bar">
       <button class="nav-btn" @click="goDashboard">Dashboard</button>
+      <button class="nav-btn human-btn" @click="requestHumanSupport">
+        Talk to a Human
+      </button>
       <button class="nav-btn logout" @click="logout">Logout</button>
     </div>
 
     <div class="helpdesk-card">
       <h1>Help Desk</h1>
       <p class="subtitle">Ask a question about using EventDesk.</p>
+
+      <p v-if="errorMessage" class="error">{{ errorMessage }}</p>
+      <p v-if="successMessage" class="success">{{ successMessage }}</p>
 
       <div class="chat-box">
         <div
@@ -33,23 +39,151 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
+import axios from 'axios'
 
 const router = useRouter()
 
+const api = axios.create({
+  baseURL: 'http://127.0.0.1:8000/api'
+})
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token')
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  config.headers.Accept = 'application/json'
+  return config
+})
+
 const userInput = ref('')
+const errorMessage = ref('')
+const successMessage = ref('')
+const currentSupportRequestId = ref(null)
+const shownAgentResponses = ref([])
+
 const messages = ref([
   {
     sender: 'bot',
-    text: 'Hello! I am the EventDesk Help Desk. Ask me things like "how do I create an event?" or "how do I log out?"'
+    text: 'Hello! I am the EventDesk Help Desk. Ask me things like "how do I create an event?" or "how do I log out?" If you need a real person, type "human" or click "Talk to a Human".'
   }
 ])
 
-const sendMessage = () => {
-  const text = userInput.value.trim()
+let pollInterval = null
 
+const loadExistingSupportRequest = async () => {
+  try {
+    const res = await api.get('/my-support-requests')
+    const requests = Array.isArray(res.data) ? res.data : []
+
+    if (requests.length > 0) {
+      const latestRequest = requests[0]
+      currentSupportRequestId.value = latestRequest.id
+
+      messages.value.push({
+        sender: 'user',
+        text: latestRequest.question
+      })
+
+      messages.value.push({
+        sender: 'bot',
+        text: 'Your request has already been forwarded to a human support agent.'
+      })
+
+      if (latestRequest.response) {
+        messages.value.push({
+          sender: 'bot',
+          text: `Agent reply: ${latestRequest.response}`
+        })
+        shownAgentResponses.value.push(latestRequest.id)
+      }
+
+      if (!pollInterval) {
+        pollInterval = setInterval(fetchMySupportRequests, 3000)
+      }
+    }
+  } catch (error) {
+    console.error('Load existing support request error:', error)
+  }
+}
+
+const fetchMySupportRequests = async () => {
+  try {
+    const res = await api.get('/my-support-requests')
+    const requests = Array.isArray(res.data) ? res.data : []
+
+    if (!currentSupportRequestId.value || requests.length === 0) return
+
+    const currentRequest = requests.find(
+      (request) => request.id === currentSupportRequestId.value
+    )
+
+    if (
+      currentRequest &&
+      currentRequest.response &&
+      !shownAgentResponses.value.includes(currentRequest.id)
+    ) {
+      messages.value.push({
+        sender: 'bot',
+        text: `Agent reply: ${currentRequest.response}`
+      })
+      shownAgentResponses.value.push(currentRequest.id)
+    }
+  } catch (error) {
+    console.error('Fetch support requests error:', error)
+  }
+}
+
+const createSupportRequest = async (questionText) => {
+  try {
+    const res = await api.post('/support-requests', {
+      question: questionText
+    })
+
+    successMessage.value = 'Your request has been sent to a human agent.'
+
+    messages.value.push({
+      sender: 'bot',
+      text: 'I have forwarded your request to a human support agent. They can now see it on the agent support page.'
+    })
+
+    if (res.data?.id) {
+      currentSupportRequestId.value = res.data.id
+    }
+
+    if (!pollInterval) {
+      pollInterval = setInterval(fetchMySupportRequests, 3000)
+    }
+  } catch (error) {
+    console.error('Create support request error:', error)
+    errorMessage.value = 'Could not send your request to a human agent.'
+  }
+}
+
+const requestHumanSupport = async () => {
+  errorMessage.value = ''
+  successMessage.value = ''
+
+  if (currentSupportRequestId.value) {
+    successMessage.value = 'You already have an active support request.'
+    return
+  }
+
+  const latestUserMessage =
+    [...messages.value].reverse().find((msg) => msg.sender === 'user')?.text ||
+    'User requested human support.'
+
+  await createSupportRequest(latestUserMessage)
+}
+
+const sendMessage = async () => {
+  const text = userInput.value.trim()
   if (!text) return
+
+  errorMessage.value = ''
+  successMessage.value = ''
 
   messages.value.push({
     sender: 'user',
@@ -57,7 +191,9 @@ const sendMessage = () => {
   })
 
   const lowerText = text.toLowerCase()
-  let response = "Sorry, I couldn't find an exact answer. Try asking about creating, editing, deleting events, or logging out."
+
+  let response =
+    "Sorry, I couldn't find an exact answer. You can ask for a human agent if you need more help."
 
   if (lowerText.includes('create') && lowerText.includes('event')) {
     response =
@@ -85,6 +221,33 @@ const sendMessage = () => {
       'You can ask me about creating events, editing events, deleting events, using the dashboard, or logging out.'
   }
 
+  const wantsHuman =
+    lowerText.includes('human') ||
+    lowerText.includes('agent') ||
+    lowerText.includes('person') ||
+    lowerText.includes('real person')
+
+  if (wantsHuman) {
+    if (currentSupportRequestId.value) {
+      messages.value.push({
+        sender: 'bot',
+        text: 'You already have an active support request with a human agent.'
+      })
+      userInput.value = ''
+      return
+    }
+
+    messages.value.push({
+      sender: 'bot',
+      text: 'No problem — I will forward your message to a human support agent.'
+    })
+
+    await createSupportRequest(text)
+
+    userInput.value = ''
+    return
+  }
+
   messages.value.push({
     sender: 'bot',
     text: response
@@ -97,10 +260,24 @@ const goDashboard = () => {
   router.push('/dashboard')
 }
 
-const logout = () => {
+const logout = async () => {
+  try {
+    await api.post('/logout')
+  } catch (error) {
+    console.error('Logout failed:', error)
+  }
+
   localStorage.removeItem('token')
-  router.push('/')
+  router.push('/login')
 }
+
+onMounted(async () => {
+  await loadExistingSupportRequest()
+})
+
+onBeforeUnmount(() => {
+  if (pollInterval) clearInterval(pollInterval)
+})
 </script>
 
 <style scoped>
@@ -130,6 +307,10 @@ const logout = () => {
 
 .nav-btn.logout {
   background: #dc2626;
+}
+
+.nav-btn.human-btn {
+  background: #7c3aed;
 }
 
 .helpdesk-card {
@@ -200,5 +381,15 @@ h1 {
   color: white;
   cursor: pointer;
   font-size: 14px;
+}
+
+.error {
+  color: red;
+  margin-bottom: 12px;
+}
+
+.success {
+  color: green;
+  margin-bottom: 12px;
 }
 </style>

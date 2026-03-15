@@ -2,13 +2,13 @@
   <div class="container">
 
     <div class="top-bar">
-  <h1>Events</h1>
-  <div class="buttons">
-    <router-link to="/dashboard">Dashboard</router-link>
-    <router-link to="/helpdesk">Help Desk</router-link>
-    <button @click="logout">Logout</button>
-  </div>
-</div>
+      <h1>Events</h1>
+      <div class="buttons">
+        <router-link to="/dashboard">Dashboard</router-link>
+        <router-link to="/helpdesk">Help Desk</router-link>
+        <button @click="logout">Logout</button>
+      </div>
+    </div>
 
     <form @submit.prevent="createEvent" class="event-form">
       <input v-model="newEvent.title" placeholder="Event title" required />
@@ -18,11 +18,8 @@
     </form>
 
     <ul class="event-list">
-
       <li v-for="event in events" :key="event.id" class="event-card">
-
         <div v-if="editingId === event.id">
-
           <input v-model="editEvent.title" />
           <input v-model="editEvent.occurrence" type="date" />
           <input v-model="editEvent.description" />
@@ -31,11 +28,9 @@
             <button @click="updateEvent(event.id)">Save</button>
             <button @click="cancelEdit">Cancel</button>
           </div>
-
         </div>
 
         <div v-else>
-
           <h3>{{ event.title }}</h3>
           <p><strong>Date:</strong> {{ event.occurrence }}</p>
           <p>{{ event.description }}</p>
@@ -44,11 +39,8 @@
             <button @click="startEdit(event)">Edit</button>
             <button @click="deleteEvent(event.id)">Delete</button>
           </div>
-
         </div>
-
       </li>
-
     </ul>
 
   </div>
@@ -83,7 +75,6 @@ const fetchEvents = async () => {
 }
 
 const createEvent = async () => {
-
   await axios.post('http://127.0.0.1:8000/api/events', {
     title: newEvent.value.title,
     occurrence: newEvent.value.occurrence,
@@ -96,11 +87,10 @@ const createEvent = async () => {
     description: ''
   }
 
-  fetchEvents()
+  await fetchEvents()
 }
 
 const startEdit = (event) => {
-
   editingId.value = event.id
 
   editEvent.value = {
@@ -108,7 +98,6 @@ const startEdit = (event) => {
     occurrence: event.occurrence,
     description: event.description
   }
-
 }
 
 const cancelEdit = () => {
@@ -116,7 +105,6 @@ const cancelEdit = () => {
 }
 
 const updateEvent = async (id) => {
-
   await axios.put(`http://127.0.0.1:8000/api/events/${id}`, {
     title: editEvent.value.title,
     occurrence: editEvent.value.occurrence,
@@ -125,18 +113,16 @@ const updateEvent = async (id) => {
 
   editingId.value = null
 
-  fetchEvents()
+  await fetchEvents()
 }
 
 const deleteEvent = async (id) => {
-
   await axios.delete(`http://127.0.0.1:8000/api/events/${id}`)
 
-  fetchEvents()
+  await fetchEvents()
 }
 
 const logout = async () => {
-
   try {
     await axios.post('http://127.0.0.1:8000/api/logout')
   } catch {}
@@ -147,11 +133,18 @@ const logout = async () => {
   router.push('/login')
 }
 
-onMounted(fetchEvents)
+onMounted(async () => {
+  const token = localStorage.getItem('token')
+
+  if (token) {
+    axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
+  }
+
+  await fetchEvents()
+})
 </script>
 
 <style scoped>
-
 .container {
   max-width: 900px;
   margin: 40px auto;
@@ -195,5 +188,4 @@ button {
   display: flex;
   gap: 10px;
 }
-
 </style>
