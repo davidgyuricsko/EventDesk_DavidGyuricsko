@@ -4,6 +4,8 @@ import DashboardView from '../views/DashboardView.vue'
 import EventsView from '../views/EventsView.vue'
 import HelpDeskView from '../views/HelpDeskView.vue'
 import AgentView from '../views/AgentView.vue'
+import ForgotPasswordView from '../views/ForgotPasswordView.vue'
+import ResetPasswordView from '../views/ResetPasswordView.vue'
 
 const routes = [
   {
@@ -14,6 +16,16 @@ const routes = [
     path: '/login',
     name: 'login',
     component: LoginView,
+  },
+  {
+    path: '/forgot-password',
+    name: 'forgot-password',
+    component: ForgotPasswordView,
+  },
+  {
+    path: '/reset-password',
+    name: 'reset-password',
+    component: ResetPasswordView,
   },
   {
     path: '/dashboard',

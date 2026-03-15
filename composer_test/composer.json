@@ -1,0 +1,10 @@
+{
+    "name": "gyuricskodavid/composer_test",
+    "authors": [
+        {
+            "name": "David",
+            "email": "davidgyuricsko@aol.co.uk"
+        }
+    ],
+    "require": {}
+}

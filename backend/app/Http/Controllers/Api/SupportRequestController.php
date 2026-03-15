@@ -26,7 +26,8 @@ class SupportRequestController extends Controller
         $supportRequest = SupportRequest::create([
             'user_id' => $request->user()->id,
             'question' => $request->question,
-            'status' => 'open'
+            'status' => 'open',
+            'response' => null
         ]);
 
         return response()->json($supportRequest, 201);
@@ -47,5 +48,14 @@ class SupportRequestController extends Controller
         ]);
 
         return response()->json($supportRequest);
+    }
+
+    public function myRequests(Request $request)
+    {
+        return response()->json(
+            SupportRequest::where('user_id', $request->user()->id)
+                ->latest()
+                ->get()
+        );
     }
 }

@@ -17,6 +17,10 @@
         <button type="submit">Login</button>
       </form>
 
+      <p class="forgot-password">
+        <router-link to="/forgot-password">Forgot password?</router-link>
+      </p>
+
       <p v-if="errorMessage" class="error">{{ errorMessage }}</p>
     </div>
   </div>
@@ -95,6 +99,16 @@ button {
   width: 100%;
   padding: 10px;
   cursor: pointer;
+}
+
+.forgot-password {
+  margin-top: 15px;
+  text-align: center;
+}
+
+.forgot-password a {
+  color: #2563eb;
+  text-decoration: none;
 }
 
 .error {
